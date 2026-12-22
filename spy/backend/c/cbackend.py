@@ -253,10 +253,6 @@ class CBackend:
                 )
             ]
 
-        # common wasm exports
-        libspy_exports = ["spy_str_alloc"]
-        wasm_exports.extend(libspy_exports)
-
         return wasm_exports
 
     def get_type_deps(self, fqn: FQN) -> list[FQN]:

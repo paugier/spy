@@ -3,8 +3,10 @@
 
 #include "spy.h"
 #include "spy/complex.h"
+#include "spy/gc.h"
 #include "spy/unsafe.h"
 #include <stddef.h>
+#include <string.h>
 
 /* === String layout ===
 
@@ -89,8 +91,16 @@ SPY_PTR_FUNCTIONS(
 typedef spy_unsafe$gc_ptr___str$StrObject spy_gc_ptr_StrObject;
 
 // Seal a StrObject
-void WASM_EXPORT(spy_str_seal)(spy_StrObject *s);
-void WASM_EXPORT(spy_str_seal_if_needed)(spy_StrObject *s); // idempotent
+static inline void
+spy_str_seal(spy_StrObject *s) {
+    SPY_STR_ASSERT_UNSEALED(s);
+    s->hash = 0;
+}
+// idempotent
+static inline void
+spy_str_seal_if_needed(spy_StrObject *s) {
+    s->hash = 0;
+}
 
 static inline spy_gc_ptr_StrObject
 spy_unsafe$_str_to_StrObject$impl(spy_StrObject *s) {
@@ -133,21 +143,68 @@ typedef struct {
 
 _spy_StrObject_Layout WASM_EXPORT(_spy_StrObject_layout)(void);
 
-spy_StrObject *WASM_EXPORT(spy_str_alloc)(size_t length);
+static inline spy_StrObject *
+spy_str_alloc(size_t length) {
+    // allocate a spy_StrObject AND the utf8 buffer as a single allocation
+    size_t size = sizeof(spy_StrObject) + length;
+    spy_StrObject *res = (spy_StrObject *)spy_GcAlloc(size).p;
+    res->length = length;
+    res->hash = -1; // unsealed
+#ifdef SPY_DEBUG
+    res->utf8 = (spy_gc_ptr_u8){(uint8_t *)(res + 1), (ptrdiff_t)length};
+#else
+    res->utf8 = (spy_gc_ptr_u8){(uint8_t *)(res + 1)};
+#endif
+    return res;
+}
 
 static inline spy_gc_ptr_StrObject
 spy_unsafe$_alloc_StrObject$impl(int32_t length) {
     return spy_unsafe$gc_ptr___str$StrObject_from_addr(spy_str_alloc((size_t)length));
 }
 
-bool WASM_EXPORT(spy_str_eq)(spy_StrObject *a, spy_StrObject *b);
+static inline bool
+spy_str_eq(spy_StrObject *a, spy_StrObject *b) {
+    SPY_STR_ASSERT_SEALED(a);
+    SPY_STR_ASSERT_SEALED(b);
+    if (a->length != b->length)
+        return false;
+    return memcmp(spy_StrObject_UTF8(a), spy_StrObject_UTF8(b), a->length) == 0;
+}
 
 static inline bool
 spy_str_ne(spy_StrObject *a, spy_StrObject *b) {
     return !spy_str_eq(a, b);
 }
 
-int32_t WASM_EXPORT(spy_str_hash)(spy_StrObject *s);
+static inline int32_t
+spy_str_hash(spy_StrObject *s) {
+    int32_t h = s->hash;
+    // NOTE: we cannot use SPY_STR_ASSERT_UNSEALED because we want to do the check also
+    // in release mode; spy_str_alloc sets hash == -1, we don't want to mistake it for
+    // "hash already computed".
+    //
+    // The assumption is that the extra check here is cheap enough to keep. If it turns
+    // out to be too costly, the solution is to modify spy_str_alloc to set hash=0 in
+    // SPY_RELEASE mode.
+    if (h == -1)
+        spy_panic("PanicError", "string is not sealed", __FILE__, __LINE__);
+    if (h != 0)
+        return h;
+    // FNV-1a hash
+    uint32_t x = 2166136261u;
+    for (size_t i = 0; i < s->length; i++) {
+        x ^= (uint8_t)spy_StrObject_UTF8(s)[i];
+        x *= 16777619u;
+    }
+    int32_t result = (int32_t)x;
+    if (result == -1)
+        result = -2;
+    if (result == 0)
+        result = 1;
+    s->hash = result;
+    return result;
+}
 
 #define spy_operator$str_eq spy_str_eq
 #define spy_operator$str_ne spy_str_ne
