@@ -1,0 +1,129 @@
+"""
+String-heavy kernels, to compare libspy builds (with and without LTO).
+
+    spy build --release bench_str.spy
+"""
+
+from time import time
+from strbuilder import StrBuilder
+
+N = 1000
+NB_RUNS = 7
+REPEAT = 200
+
+
+def k_int_to_str(words: list[str]) -> int:
+    acc = 0
+    for i in range(N):
+        acc += len(str(i))
+    return acc
+
+
+def k_float_to_str(words: list[str]) -> int:
+    acc = 0
+    for i in range(N):
+        acc += len(str(i * 0.37))
+    return acc
+
+
+def k_str_to_int(words: list[str]) -> int:
+    acc = 0
+    for w in words:
+        acc += int(w[5:])
+    return acc
+
+
+def k_eq(words: list[str]) -> int:
+    acc = 0
+    target = words[500]
+    for w in words:
+        if w == target:
+            acc += 1
+    return acc
+
+
+def k_dict(words: list[str]) -> int:
+    d = dict[str, int]()
+    for w in words:
+        d[w] = 1
+    acc = 0
+    for j in range(10):
+        for w in words:
+            acc += d[w]
+    return acc
+
+
+def k_index(words: list[str]) -> int:
+    acc = 0
+    for w in words:
+        for i in range(len(w)):
+            if w[i] == "1":
+                acc += 1
+    return acc
+
+
+def k_concat(words: list[str]) -> int:
+    acc = 0
+    for w in words:
+        acc += len("<" + w + ">")
+    return acc
+
+
+def k_builder(words: list[str]) -> int:
+    sb = StrBuilder(16)
+    for w in words:
+        sb.append(w)
+        sb.append(",")
+    return len(sb.build())
+
+
+def k_methods(words: list[str]) -> int:
+    acc = 0
+    for w in words:
+        u = w.upper()
+        if "RD_1" in u:
+            acc += len(u.replace("_", "::"))
+    return acc
+
+
+def k_fstring(words: list[str]) -> int:
+    acc = 0
+    i = 0
+    for w in words:
+        acc += len(f"{w}={i};")
+        i += 1
+    return acc
+
+
+@blue.generic
+def bench(name, kernel):
+    def run(words: list[str]) -> None:
+        best = 1e30
+        check = 0
+        for r in range(NB_RUNS):
+            t0 = time()
+            for k in range(REPEAT):
+                check = kernel(words)
+            t = time() - t0
+            if t < best:
+                best = t
+        us = best / REPEAT * 1000000.0
+        print(f"{name:18s} {round(us, 2)} μs;  {check}")
+
+    return run
+
+
+def main() -> None:
+    words = list[str]()
+    for i in range(N):
+        words.append("word_" + str(i))
+    bench["int_to_str", k_int_to_str](words)
+    bench["float_to_str", k_float_to_str](words)
+    bench["str_to_int", k_str_to_int](words)
+    bench["eq", k_eq](words)
+    bench["dict_str_keys", k_dict](words)
+    bench["index", k_index](words)
+    bench["concat", k_concat](words)
+    bench["strbuilder", k_builder](words)
+    bench["upper_in_replace", k_methods](words)
+    bench["fstring", k_fstring](words)
