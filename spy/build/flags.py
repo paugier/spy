@@ -135,6 +135,23 @@ def _check_output_kind(output_kind: str) -> None:
         )
 
 
+def use_lto() -> bool:
+    """
+    Whether release builds use LTO. It is enabled by default: set SPY_LTO=0 to
+    disable it.
+    """
+    value = getenv("SPY_LTO") or "1"
+    if value not in ("0", "1"):
+        raise ValueError(f"Invalid SPY_LTO: {value!r}. Valid: '0', '1'")
+    return value == "1"
+
+
+def _filter_lto(flags: list[str]) -> list[str]:
+    if use_lto():
+        return flags
+    return [flag for flag in flags if flag != "-flto"]
+
+
 def get_cflags(
     target: str,
     build_type: BuildType,
@@ -152,7 +169,7 @@ def get_cflags(
     return (
         _BASE_CFLAGS
         + _TARGET_CFLAGS[target]
-        + _BUILD_TYPE_CFLAGS[build_type]
+        + _filter_lto(_BUILD_TYPE_CFLAGS[build_type])
         + _OUTPUT_KIND_CFLAGS[output_kind]
         + warning_flags
         + include
@@ -162,22 +179,26 @@ def get_cflags(
 def get_ldflags(target: str, build_type: BuildType) -> list[str]:
     _check_target(target)
     _check_build_type(build_type)
-    return _TARGET_LDFLAGS[target] + _BUILD_TYPE_LDFLAGS[build_type]
+    return _TARGET_LDFLAGS[target] + _filter_lto(_BUILD_TYPE_LDFLAGS[build_type])
 
 
 def get_build_dirname(build_type: BuildType, output_kind: OutputKind = "exe") -> str:
     """
     Name of the libspy build dir for the given flavor, e.g. 'debug' or
-    'debug-testlib'.
+    'debug-testlib'. Release builds without LTO go to 'release-nolto', so that
+    they never share object files with the LTO ones.
 
     testlibs need their own libspy.a, which expects the host to provide the
     debug helpers instead of implementing them in debug.c.
     """
     _check_build_type(build_type)
     _check_output_kind(output_kind)
+    dirname: str = build_type
+    if build_type == "release" and not use_lto():
+        dirname += "-nolto"
     if output_kind == "testlib":
-        return f"{build_type}-testlib"
-    return build_type
+        dirname += "-testlib"
+    return dirname
 
 
 def get_libdir(

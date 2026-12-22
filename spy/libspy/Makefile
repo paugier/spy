@@ -25,6 +25,14 @@ RYU_CFLAGS := -I $(CURDIR)/vendored/ryu -DRYU_FLOAT_FULL_TABLE -DRYU_ONLY_64_BIT
 BUILD_TYPE ?= release
 OUTPUT_KIND ?= exe
 
+# LTO is used only by release builds. Disable it with "make LTO=0" (or by setting
+# SPY_LTO=0, which is also honored by "spy build")
+LTO ?= $(or $(SPY_LTO),1)
+
+ifeq ($(filter $(LTO),0 1),)
+  $(error Invalid LTO: '$(LTO)'. Valid: 0, 1)
+endif
+
 ifeq ($(filter $(BUILD_TYPE),debug release),)
   $(error Invalid BUILD_TYPE: '$(BUILD_TYPE)'. Valid: debug, release)
 endif
@@ -33,17 +41,21 @@ ifeq ($(filter $(OUTPUT_KIND),exe testlib),)
   $(error Invalid OUTPUT_KIND: '$(OUTPUT_KIND)'. Valid: exe, testlib)
 endif
 
-ifeq ($(OUTPUT_KIND), testlib)
-  BUILD_DIR := build/$(TARGET)/$(BUILD_TYPE)-testlib
-else
-  BUILD_DIR := build/$(TARGET)/$(BUILD_TYPE)
+# must be kept in sync with spy.build.flags.get_build_dirname
+BUILD_DIRNAME := $(BUILD_TYPE)
+ifeq ($(BUILD_TYPE)-$(LTO), release-0)
+  BUILD_DIRNAME := $(BUILD_DIRNAME)-nolto
 endif
+ifeq ($(OUTPUT_KIND), testlib)
+  BUILD_DIRNAME := $(BUILD_DIRNAME)-testlib
+endif
+BUILD_DIR := build/$(TARGET)/$(BUILD_DIRNAME)
 
 # don't bother invoking spy.build.flags if we don't have a TARGET
 ifneq ($(TARGET),)
 	CC             := $(shell python -m spy.build.flags --cc     --target=$(TARGET))
 	AR             := $(shell python -m spy.build.flags --ar     --target=$(TARGET))
-	CFLAGS         := $(shell python -m spy.build.flags --cflags --target=$(TARGET) --build-type=$(BUILD_TYPE) --output-kind=$(OUTPUT_KIND)) $(RYU_CFLAGS)
+	CFLAGS         := $(shell SPY_LTO=$(LTO) python -m spy.build.flags --cflags --target=$(TARGET) --build-type=$(BUILD_TYPE) --output-kind=$(OUTPUT_KIND)) $(RYU_CFLAGS)
 endif
 
 # ------- no target specified -------
