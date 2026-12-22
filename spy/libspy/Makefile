@@ -25,8 +25,8 @@ RYU_CFLAGS := -I $(CURDIR)/vendored/ryu -DRYU_FLOAT_FULL_TABLE -DRYU_ONLY_64_BIT
 BUILD_TYPE ?= release
 OUTPUT_KIND ?= exe
 
-# LTO is used only by release builds. Disable it with "make LTO=0" (or by setting
-# SPY_LTO=0, which is also honored by "spy build")
+# LTO is used only by release builds. Disable it for libspy with "make LTO=0" (or by
+# setting SPY_LTO=0, which also tells "spy build" to link this flavor of libspy)
 LTO ?= $(or $(SPY_LTO),1)
 
 ifeq ($(filter $(LTO),0 1),)
@@ -55,7 +55,10 @@ BUILD_DIR := build/$(TARGET)/$(BUILD_DIRNAME)
 ifneq ($(TARGET),)
 	CC             := $(shell python -m spy.build.flags --cc     --target=$(TARGET))
 	AR             := $(shell python -m spy.build.flags --ar     --target=$(TARGET))
-	CFLAGS         := $(shell SPY_LTO=$(LTO) python -m spy.build.flags --cflags --target=$(TARGET) --build-type=$(BUILD_TYPE) --output-kind=$(OUTPUT_KIND)) $(RYU_CFLAGS)
+	CFLAGS         := $(shell python -m spy.build.flags --cflags --target=$(TARGET) --build-type=$(BUILD_TYPE) --output-kind=$(OUTPUT_KIND)) $(RYU_CFLAGS)
+  ifeq ($(LTO), 0)
+    CFLAGS       := $(filter-out -flto,$(CFLAGS))
+  endif
 endif
 
 # ------- no target specified -------
