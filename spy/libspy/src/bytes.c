@@ -16,7 +16,7 @@ spy_BytesObject *
 spy_bytes_alloc(size_t length) {
     // allocate a spy_BytesObject AND the data buffer as a single allocation
     size_t size = sizeof(spy_BytesObject) + length;
-    spy_BytesObject *res = (spy_BytesObject *)spy_GcAlloc(size).p;
+    spy_BytesObject *res = (spy_BytesObject *)spy_libspy_gc_alloc(size);
     res->length = length;
     res->hash = -1; // unsealed
 #ifdef SPY_DEBUG

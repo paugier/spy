@@ -24,4 +24,8 @@ spy_GcAlloc(size_t size) {
 
 #endif
 
+// GC allocation for the code inside libspy.a, which must not depend on the GC.
+// Defined in src/gc_alloc.c, which is compiled with the GC flags of the program.
+void *spy_libspy_gc_alloc(size_t size);
+
 #endif /* SPY_GC_H */

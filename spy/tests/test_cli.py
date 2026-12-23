@@ -1,4 +1,5 @@
 import json
+import shlex
 import subprocess
 import sys
 import textwrap
@@ -323,6 +324,28 @@ class TestMain:
         # by the test runner, check the output from timeit instead
         out, err = capfd.readouterr()
         assert "hello world" in out
+
+    @pytest.mark.skipif(sys.platform != "linux", reason="needs ulimit -v")
+    def test_build_bdwgc_collects_libspy_strings(self):
+        # str objects are allocated inside libspy.a: check that they are collected
+        main_spy = self.tmpdir.join("strings.spy")
+        main_spy.write(
+            textwrap.dedent("""
+            def main() -> None:
+                total = 0
+                i = 0
+                while i < 3000000:
+                    total = total + len(str(i))
+                    i = i + 1
+                print(total)
+            """)
+        )
+        self.run("build", "--gc", "bdwgc", "--release", main_spy)
+        exe = self.tmpdir.join("build", "strings")
+        # if the strings leak, this needs much more than 100 MB
+        cmd = f"ulimit -v 100000 && {shlex.quote(str(exe))}"
+        output = subprocess.check_output(["sh", "-c", cmd], text=True)
+        assert output == "19888890\n"
 
     def test_build_execute_argv(self, capfd):
         src = """

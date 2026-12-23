@@ -99,7 +99,8 @@ class NinjaWriter:
             # this means that cfile is not inside build_dir, use abspath
             c = str(cfile)
         tb.wl("")
-        tb.wl(f"build {self.out}: cc {c}")
+        inputs = fmt_flags([c, *comp.sources])
+        tb.wl(f"build {self.out}: cc {inputs}")
         tb.wl(f"default {self.out}")
         return tb.build()
 
@@ -134,6 +135,12 @@ class NinjaWriter:
             o = ofile.relto(self.build_dir)
             ofiles.append(o)
             tb.wl(f"build {o}: cc {c}")
+
+        # these are outside build_dir: put their object files inside it
+        for source in comp.sources:
+            o = py.path.local(source).new(ext=".o").basename
+            ofiles.append(o)
+            tb.wl(f"build {o}: cc {fmt_flags([source])}")
 
         ofiles_s = fmt_flags(ofiles)
         tb.wl(f"build {self.out}: link {ofiles_s}")

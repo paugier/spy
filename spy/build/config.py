@@ -53,6 +53,8 @@ class CompilerConfig:
         self.ext = ""
         self.cflags = []
         self.ldflags = []
+        # C files which must be compiled together with the program
+        self.sources: list[str] = []
 
         if config.static:
             assert config.target == "native"
@@ -92,6 +94,8 @@ class CompilerConfig:
         # target specific flags
         if config.target == "native":
             self.ext = ""
+            # for WASM targets, it is already part of libspy.a
+            self.sources.append(str(spy.libspy.SRC.join("gc_alloc.c")))
 
         elif config.target == "wasi":
             self.ext = ".wasm"

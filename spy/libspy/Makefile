@@ -56,6 +56,9 @@ else ifeq ($(TARGET), wasi)
 		--no-entry \
 		--import-memory
 
+	# see the comment at the top of src/gc_alloc.c
+	SRCS += src/gc_alloc.c
+
 	ifeq ($(OUTPUT_KIND), testlib)
 		.DEFAULT_GOAL := wasi_all_testlib
 	else
@@ -70,6 +73,7 @@ else ifeq ($(TARGET), emscripten)
 
 	SRCS := \
 		$(SRCS) \
+		src/gc_alloc.c \
 		src/jsffi/jsffi.c
 
 	# EM_JS-declared functions (jsffi_init, jsffi_call_method_N, ...) carry

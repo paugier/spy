@@ -93,7 +93,7 @@ class CFFIWriter:
         srcdir = self.build_dir.join("src")
         comp = CompilerConfig(self.config)
 
-        SOURCES = [str(f) for f in cfiles]
+        SOURCES = [str(f) for f in cfiles] + comp.sources
         CFLAGS = comp.cflags + [f"-I{srcdir}"]
         LDFLAGS = comp.ldflags
 

@@ -21,7 +21,7 @@ spy_StrObject *
 spy_str_alloc(size_t length) {
     // allocate a spy_StrObject AND the utf8 buffer as a single allocation
     size_t size = sizeof(spy_StrObject) + length;
-    spy_StrObject *res = (spy_StrObject *)spy_GcAlloc(size).p;
+    spy_StrObject *res = (spy_StrObject *)spy_libspy_gc_alloc(size);
     res->length = length;
     res->hash = -1; // unsealed
 #ifdef SPY_DEBUG
